@@ -31,8 +31,10 @@ header{background:var(--red);color:#fff}
 .who small{display:block;font-size:14px;opacity:.85}
 .who strong{font-size:28px;line-height:1.1;font-weight:800}
 .entry input::-webkit-inner-spin-button{display:none}
-.entry input{-moz-appearance:textfield;width:140px;height:56px;border-radius:12px;border:0;padding:0 14px;font-size:26px;font-weight:700;background:#fff;color:#1b1517}
+.entry input{-moz-appearance:textfield;width:120px;height:56px;border-radius:12px;border:0;padding:0 8px;text-align:center;font-size:26px;font-weight:700;background:#fff;color:#1b1517}
 .entry button{height:56px;font-size:18px}
+.pm{display:flex;gap:6px;align-items:center}.pm button{width:56px;padding:0;font-size:28px;font-weight:700;background:#fff;color:#1b1517;border:0}
+#err{flex-basis:100%;margin:0;font-size:15px;color:var(--acc);min-height:0}#err:empty{display:none}
 .go{background:var(--acc);color:#1b1517;border:0;font-weight:700;padding:0 22px}
 .ghost{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
 main.wrap{padding-block:20px 48px}
@@ -100,14 +102,15 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
 </header>
 
 <section class="entry">
-  <form class="wrap" id="f">
+  <form class="wrap" id="f" novalidate>
     <div class="who"><small>Na řadě</small><strong id="who">–</strong></div>
-    <input id="val" type="number" step="any" placeholder="Body" aria-label="Počet bodů" autocomplete="off">
+    <div class="pm"><button type="button" id="bMinus" aria-label="Ubrat 50">−</button><input id="val" type="number" step="50" min="500" value="500" aria-label="Počet bodů" autocomplete="off"><button type="button" id="bPlus" aria-label="Přidat 50">+</button></div>
     <button class="go" type="submit">Zapsat</button>
     <button class="ghost" type="button" id="bZero">0</button>
     <button class="ghost" type="button" id="bSkip">Přeskočit</button>
     <button class="ghost" type="button" id="bStr">+ Postupka</button>
     <button class="ghost" type="button" id="bUndo">Zpět</button>
+    <p id="err" role="alert"></p>
   </form>
 </section>
 
@@ -190,7 +193,7 @@ function render(){
   const R=Math.max(0,...c.cnt);
   if(!R){$('tbl').innerHTML='<p class="empty">Zatím nic zapsáno. Zadejte první číslo nahoře.</p>';return}
   let h='<table><thead><tr><th>Kolo</th>'+S.names.map(n=>`<th title="${esc(n)}">${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
-  for(let r=0;r<R;r++){h+=`<tr><td>${r+1}</td>`+c.cols.map(col=>{const ix=col[r];return`<td>${ix===undefined?'':`<input type="number" step="any" data-e="${ix}" value="${S.entries[ix].v}" aria-label="Kolo ${r+1}">`}</td>`}).join('')+'</tr>'}
+  for(let r=0;r<R;r++){h+=`<tr><td>${r+1}</td>`+c.cols.map(col=>{const ix=col[r];return`<td>${ix===undefined?'':`<input type="number" step="50" data-e="${ix}" value="${S.entries[ix].v}" aria-label="Kolo ${r+1}">`}</td>`}).join('')+'</tr>'}
   h+='</tbody><tfoot><tr><td>Σ</td>'+c.tot.map(t=>`<td>${fmt(t)}</td>`).join('')+'</tr></tfoot></table>';
   $('tbl').innerHTML=h;
 }
@@ -216,12 +219,18 @@ const bump=(i,d)=>{S.str[i]=Math.max(0,(S.str[i]||0)+d);commit()};
 $('bStr').onclick=()=>{bump(S.cur,1);$('val').focus()};
 $('strs').onclick=e=>{const b=e.target.closest('[data-s]');if(b)bump(+b.dataset.s,+b.dataset.d)};
 
-$('f').addEventListener('submit',e=>{e.preventDefault();const s=$('val').value.trim().replace(',','.');if(s==='')return $('val').focus();const v=Number(s);if(!isFinite(v))return;$('val').value='';add(v);$('val').focus()});
-$('bZero').onclick=()=>{add(0);$('val').focus()};
+const MIN=500,STP=50;
+const bad=v=>!isFinite(v)||(v!==0&&(v<MIN||v%STP!==0));
+const msg=t=>{$('err').textContent=t};
+const setVal=v=>{$('val').value=v;msg('')};
+$('bMinus').onclick=()=>{const v=Number($('val').value)||MIN;setVal(Math.max(MIN,Math.ceil(v/STP)*STP-STP))};
+$('bPlus').onclick=()=>{const v=Number($('val').value)||MIN-STP;setVal(Math.max(MIN,Math.floor(v/STP)*STP+STP))};
+$('f').addEventListener('submit',e=>{e.preventDefault();const s=$('val').value.trim().replace(',','.');const v=s===''?NaN:Number(s);if(bad(v)){msg('Zapsat jde nejméně 500, po 50 (nebo 0 tlačítkem).');return $('val').focus()}setVal(MIN);add(v)});
+$('bZero').onclick=()=>{setVal(MIN);add(0)};
 $('bSkip').onclick=()=>{S.cur=(S.cur+1)%S.names.length;commit()};
 $('bUndo').onclick=()=>{const e=S.entries.pop();if(e)S.cur=e.p;commit()};
 $('players').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=+b.dataset.p;commit();$('val').focus()};
-$('tbl').addEventListener('change',e=>{const ix=e.target.dataset.e;if(ix===undefined)return;const s=e.target.value.trim();if(s===''){S.entries.splice(+ix,1)}else{const v=Number(s);if(!isFinite(v))return render();S.entries[ix].v=v}commit()});
+$('tbl').addEventListener('change',e=>{const ix=e.target.dataset.e;if(ix===undefined)return;const s=e.target.value.trim();if(s===''){S.entries.splice(+ix,1)}else{const v=Number(s.replace(',','.'));if(bad(v)){msg('Zapsat jde nejméně 500, po 50 (nebo 0).');return render()}S.entries[ix].v=v}commit()});
 $('bNames').onclick=()=>{$('names').value=S.names.join('\n');$('dNames').showModal()};
 $('cNames').onclick=()=>$('dNames').close();
 $('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);if(n.length){if(n.length<S.names.length)S.entries=S.entries.filter(e=>e.p<n.length);S.names=n.slice(0,30)}commit()});
