@@ -93,7 +93,7 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="38" height="38" rx="8" fill="#fff" transform="rotate(-12 23 31)"/><g fill="#c1121f" transform="rotate(-12 23 31)"><circle cx="14" cy="22" r="3.6"/><circle cx="23" cy="31" r="3.6"/><circle cx="32" cy="40" r="3.6"/></g><rect x="30" y="22" width="30" height="30" rx="7" fill="#ffd23f" transform="rotate(10 45 37)"/><g fill="#1b1517" transform="rotate(10 45 37)"><circle cx="38" cy="30" r="3"/><circle cx="52" cy="30" r="3"/><circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/></g></svg>
       <h1>Kostky</h1>
       <button id="bNames" type="button">Jména hráčů</button>
-      <button id="bNew" type="button">Nová hra</button>
+      <button id="bNew" type="button">Reset</button>
     </div>
     <div class="stats" id="stats"></div>
   </div>
@@ -148,9 +148,9 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
 </dialog>
 
 <dialog id="dNew">
-  <h3>Začít novou hru?</h3>
-  <p>Všechny zapsané body se smažou. Jména hráčů zůstanou.</p>
-  <div class="row"><button type="button" id="cNew">Zrušit</button><button class="danger" type="button" id="okNew">Smazat body a začít</button></div>
+  <h3>Reset</h3>
+  <p>Smaže všechny body, postupky i ohlášené hranice pro pití. Hraje se znovu od prvního hráče. Jména zůstanou, pokud nezvolíte „Vše včetně jmen“.</p>
+  <div class="row"><button type="button" id="cNew">Zrušit</button><button type="button" id="okAll">Vše včetně jmen</button><button class="danger" type="button" id="okNew">Resetovat body</button></div>
 </dialog>
 
 <script>
@@ -228,6 +228,7 @@ $('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').
 $('bNew').onclick=()=>$('dNew').showModal();
 $('cNew').onclick=()=>$('dNew').close();
 $('okNew').onclick=()=>{S.entries=[];S.str=[];S.drunk=0;S.cur=0;$('dNew').close();commit()};
+$('okAll').onclick=()=>{S=def();$('dNew').close();commit()};
 
 const h=window.claude?.hot;
 h?.snapshot?.(()=>S);
