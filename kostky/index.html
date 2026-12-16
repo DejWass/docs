@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kostky – počítání bodů</title>
-<meta name="claude:search" content="Zapisovač bodů pro hru v kostky až pro 12 hráčů. Zadáváte čísla za každý hod, aplikace průběžně sčítá součty, ukazuje pořadí a tabulku kol, kterou lze upravovat, počítá postupky a při každých 3 000 bodech hráče vyzve k napití. Červená herní tabulka s kostkami, podobná papírovému bodovacímu archu.">
+<meta name="claude:search" content="Zapisovač bodů pro hru v kostky až pro 12 hráčů. Zadáváte čísla za každý hod, aplikace průběžně sčítá součty, ukazuje pořadí a tabulku kol, kterou lze upravovat, počítá postupky a když první hráč přesáhne 3 000, 6 000, 9 000 bodů, vyzve všechny k napití. Červená herní tabulka s kostkami, podobná papírovému bodovacímu archu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -159,7 +159,7 @@ const KEY='kostky-v1',$=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('cs-CZ');
 const NAMES=['Michal','Miloš','Luboš','David','Gábin','Ondra','Honza','Johan','Libor','Aleš','Pavel','Roman'];
-const def=()=>({names:NAMES.slice(),entries:[],cur:0,str:[]});
+const def=()=>({names:NAMES.slice(),entries:[],cur:0,str:[],drunk:0});
 const STEP=3000;
 const fix=s=>{if(s.names.every(n=>/^Hráč \d+$/.test(n)))s.names=NAMES.slice(0,Math.max(s.names.length,12));return s};
 let S=def();
@@ -197,13 +197,16 @@ function render(){
 function commit(){save();render()}
 function add(v){
   const p=S.cur,before=calc().tot[p];
-  S.entries.push({p,v,t:Date.now()});S.cur=(S.cur+1)%S.names.length;commit();
-  const after=before+v,k=Math.floor(after/STEP);
-  if(v>0&&k>=1&&k>Math.floor(before/STEP))drink(S.names[p],k*STEP);
+  if(typeof S.drunk!=='number')S.drunk=Math.floor(Math.max(0,...calc().tot)/STEP);
+  S.entries.push({p,v,t:Date.now()});S.cur=(S.cur+1)%S.names.length;
+  const k=Math.floor((before+v)/STEP),hit=v>0&&k>S.drunk;
+  if(hit)S.drunk=k;
+  commit();
+  if(hit)drink(S.names[p],k*STEP);
 }
 function drink(name,lim){
   $('drinkT').textContent='Napijte se!';
-  $('drinkP').textContent=name+' přesáhl '+lim.toLocaleString('cs-CZ')+' bodů. Všichni na zdraví!';
+  $('drinkP').textContent=name+' jako první přesáhl '+lim.toLocaleString('cs-CZ')+' bodů. Všichni na zdraví!';
   $('dDrink').showModal();
   try{navigator.vibrate?.([200,100,200])}catch(e){}
   try{const a=new (window.AudioContext||window.webkitAudioContext)();[880,1175,1568].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.15;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.start(t);o.stop(t+.4)})}catch(e){}
@@ -224,7 +227,7 @@ $('cNames').onclick=()=>$('dNames').close();
 $('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);if(n.length){if(n.length<S.names.length)S.entries=S.entries.filter(e=>e.p<n.length);S.names=n.slice(0,30)}commit()});
 $('bNew').onclick=()=>$('dNew').showModal();
 $('cNew').onclick=()=>$('dNew').close();
-$('okNew').onclick=()=>{S.entries=[];S.str=[];S.cur=0;$('dNew').close();commit()};
+$('okNew').onclick=()=>{S.entries=[];S.str=[];S.drunk=0;S.cur=0;$('dNew').close();commit()};
 
 const h=window.claude?.hot;
 h?.snapshot?.(()=>S);
