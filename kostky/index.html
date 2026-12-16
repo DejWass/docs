@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kostky – počítání bodů</title>
+<meta name="claude:search" content="Zapisovač bodů pro hru v kostky až pro 12 hráčů. Zadáváte čísla za každý hod, aplikace průběžně sčítá součty, ukazuje pořadí a tabulku kol, kterou lze upravovat. Červená herní tabulka s kostkami, podobná papírovému bodovacímu archu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141012);--ink:light-dark(#1b1517,#f4eeee);--mut:light-dark(#6b5f62,#b3a6a8);--line:light-dark(#eadfe0,#34292c);--card:light-dark(#fbf6f6,#1e181a);--red:#c1121f;--red2:light-dark(#9b0d18,#e23b47);--acc:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--red);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:16px;padding:18px 0;flex-wrap:wrap}
+.top h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0;font-weight:800;flex:1 0 auto}
+.top svg{width:56px;height:56px;flex:none}
+.top button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.stats{display:flex;gap:24px;flex-wrap:wrap;padding:0 0 18px}
+.stats div{font-size:14px;opacity:.9}.stats b{display:block;font-size:24px;font-weight:700;opacity:1}
+/* entry */
+.entry{background:var(--red2);color:#fff}
+.entry .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:16px}
+.who{flex:1 1 220px}
+.who small{display:block;font-size:14px;opacity:.85}
+.who strong{font-size:28px;line-height:1.1;font-weight:800}
+.entry input::-webkit-inner-spin-button{display:none}
+.entry input{-moz-appearance:textfield;width:140px;height:56px;border-radius:12px;border:0;padding:0 14px;font-size:26px;font-weight:700;background:#fff;color:#1b1517}
+.entry button{height:56px;font-size:18px}
+.go{background:var(--acc);color:#1b1517;border:0;font-weight:700;padding:0 22px}
+.ghost{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+main.wrap{padding-block:20px 48px}
+h2{font-size:22px;margin:28px 0 12px;font-weight:700}
+/* players */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+.p{position:relative;text-align:start;display:block;height:auto;padding:12px 14px;border-radius:14px;background:var(--card);border:2px solid var(--line)}
+.p.on{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 25%,transparent)}
+.p .nm{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline-end:34px}
+.p .tt{display:block;font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.p .sub{display:block;font-size:13px;color:var(--mut)}
+.rk{position:absolute;top:10px;inset-inline-end:10px;font-size:13px;font-weight:700;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--line)}
+.rk.r1{background:var(--acc);color:#1b1517}
+/* leaderboard */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.bar{display:grid;grid-template-columns:2em minmax(0,8em) minmax(0,1fr) 4em;gap:8px;align-items:center;padding:5px 0;font-size:15px}
+.bar .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .t{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--red);border-radius:7px}
+.bar:first-child .t i{background:var(--acc)}
+.bar b{text-align:end;font-variant-numeric:tabular-nums}
+/* table */
+table{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:center}
+th{font-weight:500;font-size:13px;color:var(--mut);max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td:first-child,th:first-child{color:var(--mut);position:sticky;inset-inline-start:0;background:var(--bg)}
+td input{width:64px;height:36px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-size:16px}
+td input:hover{border-color:var(--line)}
+tfoot td{font-weight:800;font-size:17px;border-top:2px solid var(--ink);border-bottom:0;padding-block:8px}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.empty{color:var(--mut)}
+/* dialog */
+dialog{border:0;border-radius:16px;padding:22px;max-width:min(520px,92vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{margin:0 0 8px;font-size:22px}
+textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.danger{background:var(--red);color:#fff;border:0}
+@media(prefers-reduced-motion:no-preference){.p{transition:border-color .15s}.bar .t i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="38" height="38" rx="8" fill="#fff" transform="rotate(-12 23 31)"/><g fill="#c1121f" transform="rotate(-12 23 31)"><circle cx="14" cy="22" r="3.6"/><circle cx="23" cy="31" r="3.6"/><circle cx="32" cy="40" r="3.6"/></g><rect x="30" y="22" width="30" height="30" rx="7" fill="#ffd23f" transform="rotate(10 45 37)"/><g fill="#1b1517" transform="rotate(10 45 37)"><circle cx="38" cy="30" r="3"/><circle cx="52" cy="30" r="3"/><circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/></g></svg>
+      <h1>Kostky</h1>
+      <button id="bNames" type="button">Jména hráčů</button>
+      <button id="bNew" type="button">Nová hra</button>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<section class="entry">
+  <form class="wrap" id="f">
+    <div class="who"><small>Na řadě</small><strong id="who">–</strong></div>
+    <input id="val" type="number" step="any" placeholder="Body" aria-label="Počet bodů" autocomplete="off">
+    <button class="go" type="submit">Zapsat</button>
+    <button class="ghost" type="button" id="bZero">0</button>
+    <button class="ghost" type="button" id="bSkip">Přeskočit</button>
+    <button class="ghost" type="button" id="bUndo">Zpět</button>
+  </form>
+</section>
+
+<main class="wrap">
+  <h2>Hráči</h2>
+  <div class="grid" id="players"></div>
+  <p class="hint">Klepnutím na hráče ho vyberete. Po zápisu přejde řada automaticky na dalšího.</p>
+
+  <div class="cols">
+    <section>
+      <h2>Pořadí</h2>
+      <div id="board"></div>
+    </section>
+    <section>
+      <h2>Zápis po kolech</h2>
+      <div class="scroll" id="tbl"></div>
+      <p class="hint">Čísla v tabulce můžete přepsat. Smazáním čísla se zápis odstraní.</p>
+    </section>
+  </div>
+</main>
+
+<dialog id="dNames">
+  <form method="dialog" id="fNames">
+    <h3>Jména hráčů</h3>
+    <p class="hint" style="margin:0 0 10px">Jedno jméno na řádek, v pořadí, v jakém se hraje. Počet řádků = počet hráčů.</p>
+    <textarea id="names" aria-label="Jména hráčů"></textarea>
+    <div class="row"><button type="button" id="cNames">Zrušit</button><button class="go" type="submit">Uložit</button></div>
+  </form>
+</dialog>
+
+<dialog id="dNew">
+  <h3>Začít novou hru?</h3>
+  <p>Všechny zapsané body se smažou. Jména hráčů zůstanou.</p>
+  <div class="row"><button type="button" id="cNew">Zrušit</button><button class="danger" type="button" id="okNew">Smazat body a začít</button></div>
+</dialog>
+
+<script>
+{
+const KEY='kostky-v1',$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('cs-CZ');
+const def=()=>({names:Array.from({length:12},(_,i)=>'Hráč '+(i+1)),entries:[],cur:0});
+let S=def();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.names))S=s}catch(e){}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function calc(){
+  const N=S.names.length,tot=Array(N).fill(0),cnt=Array(N).fill(0),last=Array(N).fill(null),cols=S.names.map(()=>[]);
+  S.entries.forEach((e,ix)=>{if(e.p>=N)return;tot[e.p]+=e.v;cnt[e.p]++;last[e.p]=e.v;cols[e.p].push(ix)});
+  const order=S.names.map((_,i)=>i).sort((a,b)=>tot[b]-tot[a]);
+  const rank=Array(N);order.forEach((p,k)=>{rank[p]=k>0&&tot[p]===tot[order[k-1]]?rank[order[k-1]]:k+1});
+  return{N,tot,cnt,last,cols,order,rank};
+}
+function render(){
+  const c=calc();if(S.cur>=c.N)S.cur=0;
+  const round=c.N?Math.min(...c.cnt)+1:1,lead=c.order[0];
+  $('stats').innerHTML=
+    `<div>Kolo<b>${round}</b></div><div>Vede<b>${S.entries.length?esc(S.names[lead])+' · '+fmt(c.tot[lead]):'–'}</b></div><div>Zápisů<b>${S.entries.length}</b></div>`;
+  $('who').textContent=S.names[S.cur]||'–';
+  $('players').innerHTML=S.names.map((n,i)=>`<button type="button" class="p${i===S.cur?' on':''}" data-p="${i}">
+    <span class="rk${c.rank[i]===1&&S.entries.length?' r1':''}">${c.rank[i]}.</span>
+    <span class="nm">${esc(n)}</span><span class="tt">${fmt(c.tot[i])}</span>
+    <span class="sub">${c.cnt[i]}× hod${c.last[i]!==null?' · naposledy '+fmt(c.last[i]):''}</span></button>`).join('');
+  const mx=Math.max(1,...c.tot.map(Math.abs));
+  $('board').innerHTML=c.order.map(p=>`<div class="bar"><span>${c.rank[p]}.</span><span class="n">${esc(S.names[p])}</span><span class="t"><i style="width:${Math.max(0,c.tot[p])/mx*100}%"></i></span><b>${fmt(c.tot[p])}</b></div>`).join('');
+  const R=Math.max(0,...c.cnt);
+  if(!R){$('tbl').innerHTML='<p class="empty">Zatím nic zapsáno. Zadejte první číslo nahoře.</p>';return}
+  let h='<table><thead><tr><th>Kolo</th>'+S.names.map(n=>`<th title="${esc(n)}">${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  for(let r=0;r<R;r++){h+=`<tr><td>${r+1}</td>`+c.cols.map(col=>{const ix=col[r];return`<td>${ix===undefined?'':`<input type="number" step="any" data-e="${ix}" value="${S.entries[ix].v}" aria-label="Kolo ${r+1}">`}</td>`}).join('')+'</tr>'}
+  h+='</tbody><tfoot><tr><td>Σ</td>'+c.tot.map(t=>`<td>${fmt(t)}</td>`).join('')+'</tr></tfoot></table>';
+  $('tbl').innerHTML=h;
+}
+function commit(){save();render()}
+function add(v){S.entries.push({p:S.cur,v,t:Date.now()});S.cur=(S.cur+1)%S.names.length;commit()}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();const s=$('val').value.trim().replace(',','.');if(s==='')return $('val').focus();const v=Number(s);if(!isFinite(v))return;$('val').value='';add(v);$('val').focus()});
+$('bZero').onclick=()=>{add(0);$('val').focus()};
+$('bSkip').onclick=()=>{S.cur=(S.cur+1)%S.names.length;commit()};
+$('bUndo').onclick=()=>{const e=S.entries.pop();if(e)S.cur=e.p;commit()};
+$('players').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=+b.dataset.p;commit();$('val').focus()};
+$('tbl').addEventListener('change',e=>{const ix=e.target.dataset.e;if(ix===undefined)return;const s=e.target.value.trim();if(s===''){S.entries.splice(+ix,1)}else{const v=Number(s);if(!isFinite(v))return render();S.entries[ix].v=v}commit()});
+$('bNames').onclick=()=>{$('names').value=S.names.join('\n');$('dNames').showModal()};
+$('cNames').onclick=()=>$('dNames').close();
+$('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);if(n.length){if(n.length<S.names.length)S.entries=S.entries.filter(e=>e.p<n.length);S.names=n.slice(0,30)}commit()});
+$('bNew').onclick=()=>$('dNew').showModal();
+$('cNew').onclick=()=>$('dNew').close();
+$('okNew').onclick=()=>{S.entries=[];S.cur=0;$('dNew').close();commit()};
+
+const h=window.claude?.hot;
+h?.snapshot?.(()=>S);
+const start=d=>{if(d&&Array.isArray(d.names))S=d;render()};
+h?.ready?h.ready(start):start(null);
+}
+</script>
+</body>
+</html>
