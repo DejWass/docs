@@ -137,9 +137,11 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
 const KEY='kostky-v1',$=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('cs-CZ');
-const def=()=>({names:Array.from({length:12},(_,i)=>'Hráč '+(i+1)),entries:[],cur:0});
+const NAMES=['Michal','Miloš','Luboš','David','Gábin','Ondra','Honza','Johan','Libor','Aleš','Pavel','Roman'];
+const def=()=>({names:NAMES.slice(),entries:[],cur:0});
+const fix=s=>{if(s.names.every(n=>/^Hráč \d+$/.test(n)))s.names=NAMES.slice(0,Math.max(s.names.length,12));return s};
 let S=def();
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.names))S=s}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.names))S=fix(s)}catch(e){}
 
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function calc(){
@@ -186,7 +188,7 @@ $('okNew').onclick=()=>{S.entries=[];S.cur=0;$('dNew').close();commit()};
 
 const h=window.claude?.hot;
 h?.snapshot?.(()=>S);
-const start=d=>{if(d&&Array.isArray(d.names))S=d;render()};
+const start=d=>{if(d&&Array.isArray(d.names))S=fix(d);render()};
 h?.ready?h.ready(start):start(null);
 }
 </script>
