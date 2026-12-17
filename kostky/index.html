@@ -73,6 +73,10 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h3{margin:0 0 8px;font-size:22px}
 textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
 .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+#drawL{margin:0;padding:0;list-style:none;counter-reset:n;columns:2 160px;column-gap:16px}
+#drawL li{counter-increment:n;padding:6px 0;font-size:18px;font-weight:500;break-inside:avoid}
+#drawL li::before{content:counter(n) ".";display:inline-block;width:2em;color:var(--red2);font-weight:800}
+@media(prefers-reduced-motion:no-preference){#drawL.anim li{animation:pop .35s both}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
 .danger{background:var(--red);color:#fff;border:0}
 .st{display:grid;grid-template-columns:minmax(0,1fr) 44px 3em 44px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
 .st b{text-align:center;font-size:20px;font-variant-numeric:tabular-nums}
@@ -95,6 +99,7 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="38" height="38" rx="8" fill="#fff" transform="rotate(-12 23 31)"/><g fill="#c1121f" transform="rotate(-12 23 31)"><circle cx="14" cy="22" r="3.6"/><circle cx="23" cy="31" r="3.6"/><circle cx="32" cy="40" r="3.6"/></g><rect x="30" y="22" width="30" height="30" rx="7" fill="#ffd23f" transform="rotate(10 45 37)"/><g fill="#1b1517" transform="rotate(10 45 37)"><circle cx="38" cy="30" r="3"/><circle cx="52" cy="30" r="3"/><circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/></g></svg>
       <h1>Kostky</h1>
       <button id="bNames" type="button">Jména hráčů</button>
+      <button id="bDraw" type="button">Losovat pořadí</button>
       <button id="bRes" type="button">Výsledky</button>
       <button id="bBak" type="button">Záloha</button>
       <button id="bNew" type="button">Reset</button>
@@ -157,6 +162,13 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
   <p class="hint" style="margin:0 0 10px">Aktuální stav hry jako text. Zkopírujte a pošlete, kam potřebujete.</p>
   <textarea id="resT" readonly aria-label="Výsledky"></textarea>
   <div class="row"><span id="resM" class="hint" style="margin:0;align-self:center"></span><button type="button" id="cRes">Zavřít</button><button class="go" type="button" id="cpRes">Kopírovat</button></div>
+</dialog>
+
+<dialog id="dDraw">
+  <h3>Pořadí hráčů</h3>
+  <p class="hint" id="drawH" style="margin:0 0 12px"></p>
+  <ol id="drawL"></ol>
+  <div class="row"><button type="button" id="cDraw">Hotovo</button><button class="go" type="button" id="okDraw">Losovat</button></div>
 </dialog>
 
 <dialog id="dBak">
@@ -321,6 +333,19 @@ async function loadList(){
 }
 $('bakNow').onclick=()=>{autoBak();setTimeout(loadList,1500)};
 $('okBak').onclick=()=>{const o=parseBak($('bakIn').value);if(!o){$('bakErr').textContent='Tohle nevypadá jako kód zálohy. Zkontrolujte, že je zkopírovaný celý.';return}S=o;$('dBak').close();commit()};
+function shuffle(){
+  const N=S.names.length,perm=[...Array(N).keys()],rnd=new Uint32Array(N);crypto.getRandomValues(rnd);
+  for(let i=N-1;i>0;i--){const j=rnd[i]%(i+1);[perm[i],perm[j]]=[perm[j],perm[i]]}
+  const inv=Array(N);perm.forEach((o,n)=>inv[o]=n);
+  S.names=perm.map(i=>S.names[i]);
+  S.entries=S.entries.map(e=>({...e,p:inv[e.p]}));
+  S.str=perm.map(i=>S.str[i]||0);
+  S.cur=S.entries.length?inv[S.cur]:0;
+}
+function drawList(anim){const l=$('drawL');l.className='';l.innerHTML=S.names.map((n,i)=>`<li style="animation-delay:${i*90}ms">${esc(n)}</li>`).join('');if(anim){void l.offsetWidth;l.className='anim'}}
+$('bDraw').onclick=()=>{$('drawH').textContent=S.entries.length?'Hra už běží: body a postupky zůstanou každému hráči, změní se jen pořadí, ve kterém se hází.':'Klikněte na Losovat. Hrát se bude odshora dolů.';drawList(false);$('dDraw').showModal()};
+$('okDraw').onclick=()=>{shuffle();commit();drawList(true);$('drawH').textContent='Vylosováno! '+(S.entries.length?'Na řadě je ':'Začíná ')+S.names[S.cur]+'.'};
+$('cDraw').onclick=()=>$('dDraw').close();
 $('okAll').onclick=()=>{S=def();bakTxt='–';$('dNew').close();commit()};
 
 const h=window.claude?.hot;
