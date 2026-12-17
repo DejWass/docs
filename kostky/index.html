@@ -287,7 +287,7 @@ const setVal=v=>{$('val').value=v;msg('')};
 $('bMinus').onclick=()=>{const v=Number($('val').value)||MIN;setVal(Math.max(MIN,Math.ceil(v/STP)*STP-STP))};
 $('bPlus').onclick=()=>{const v=Number($('val').value)||MIN-STP;setVal(Math.max(MIN,Math.floor(v/STP)*STP+STP))};
 $('f').addEventListener('submit',e=>{e.preventDefault();const s=$('val').value.trim().replace(',','.');const v=s===''?NaN:Number(s);if(bad(v)){msg('Zapsat jde nejméně 500, po 50 (nebo 0 tlačítkem).');return $('val').focus()}setVal(v);S.lastVal=v;add(v)});
-$('bZero').onclick=()=>{msg('');add(0)};
+$('bZero').onclick=()=>{setVal(MIN);S.lastVal=MIN;add(0)};
 $('bSkip').onclick=()=>{S.cur=(S.cur+1)%S.names.length;commit();if(S.cur===0)autoBak()};
 $('bUndo').onclick=()=>{const e=S.entries.pop();if(e)S.cur=e.p;commit()};
 $('players').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=+b.dataset.p;commit();$('val').focus()};
