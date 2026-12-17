@@ -74,7 +74,7 @@ dialog h3{margin:0 0 8px;font-size:22px}
 textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
 .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
 #drawL{margin:0;padding:0;list-style:none;counter-reset:n}
-#drawL li{counter-increment:n;display:grid;grid-template-columns:2em minmax(0,1fr) 44px 44px;gap:6px;align-items:center;padding:3px 0;font-size:18px;font-weight:500;border-bottom:1px solid var(--line)}
+#drawL li{counter-increment:n;display:grid;grid-template-columns:2em minmax(0,1fr) 44px 44px 44px;gap:6px;align-items:center;padding:3px 0;font-size:18px;font-weight:500;border-bottom:1px solid var(--line)}
 #drawL li::before{content:counter(n) ".";color:var(--red2);font-weight:800}
 #drawL li button{padding:0;font-size:20px}
 #drawL li button:disabled{opacity:.3}
@@ -174,6 +174,12 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
   <ol id="drawL"></ol>
   <div id="tapB"></div>
   <div class="row"><button type="button" id="tapDraw">Zadat ručně</button><button class="go" type="button" id="okDraw">Losovat náhodně</button><button type="button" id="cDraw">Hotovo</button></div>
+</dialog>
+
+<dialog id="dRm">
+  <h3 id="rmT">Vyhodit hráče?</h3>
+  <p id="rmP"></p>
+  <div class="row"><button type="button" id="cRm">Zrušit</button><button class="danger" type="button" id="okRm">Vyhodit</button></div>
 </dialog>
 
 <dialog id="dBak">
@@ -359,12 +365,23 @@ function drawList(anim){
     return;
   }
   $('tapB').innerHTML='';
-  l.innerHTML=S.names.map((n,i)=>`<li style="animation-delay:${i*90}ms"><span>${esc(n)}</span><button type="button" data-m="${i}" data-d="-1" aria-label="Posunout výš"${i?'':' disabled'}>↑</button><button type="button" data-m="${i}" data-d="1" aria-label="Posunout níž"${i<N-1?'':' disabled'}>↓</button></li>`).join('');
+  l.innerHTML=S.names.map((n,i)=>`<li style="animation-delay:${i*90}ms"><span>${esc(n)}</span><button type="button" data-m="${i}" data-d="-1" aria-label="Posunout výš"${i?'':' disabled'}>↑</button><button type="button" data-m="${i}" data-d="1" aria-label="Posunout níž"${i<N-1?'':' disabled'}>↓</button><button type="button" data-x="${i}" aria-label="Vyhodit hráče"${N>1?'':' disabled'}>✕</button></li>`).join('');
   if(anim){void l.offsetWidth;l.className='anim'}
 }
 const drawHint=()=>S.entries.length?'Hra už běží: body a postupky zůstanou každému hráči, změní se jen pořadí, ve kterém se hází.':'Hraje se odshora dolů. Šipkami přesunete hráče, nebo zvolte Zadat ručně a klepejte na jména tak, jak jste vylosovali.';
 const endTap=()=>{tap=null;$('tapDraw').textContent='Zadat ručně';$('okDraw').hidden=false};
-$('drawL').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const i=+b.dataset.m,j=i+ +b.dataset.d,N=S.names.length;if(j<0||j>=N)return;const perm=[...Array(N).keys()];perm[i]=j;perm[j]=i;applyPerm(perm);commit();drawList(false);$('drawL').querySelector(`[data-m="${j}"][data-d="${b.dataset.d}"]`)?.focus()};
+let rmI=-1;
+function removePlayer(i){
+  const N=S.names.length;if(N<2||i<0||i>=N)return;
+  S.names.splice(i,1);
+  S.entries=S.entries.filter(e=>e.p!==i).map(e=>e.p>i?{...e,p:e.p-1}:e);
+  if(Array.isArray(S.str))S.str.splice(i,1);
+  if(S.cur>i)S.cur--;else if(S.cur===i&&S.cur>=N-1)S.cur=0;
+}
+$('cRm').onclick=()=>$('dRm').close();
+$('okRm').onclick=()=>{removePlayer(rmI);$('dRm').close();commit();drawList(false);$('drawH').textContent='Hráč vyhozen. Pořadí ostatních zůstalo. Na řadě je '+S.names[S.cur]+'.'};
+$('drawL').onclick=e=>{const x=e.target.closest('[data-x]');if(x&&!tap){rmI=+x.dataset.x;const c=calc();$('rmT').textContent='Vyhodit hráče '+S.names[rmI]+'?';$('rmP').textContent=(c.cnt[rmI]?'Smažou se i jeho body ('+fmt(c.tot[rmI])+') a zápisy. ':'')+'Pořadí ostatních hráčů se nezmění.';$('dRm').showModal();return}
+  const b=e.target.closest('[data-m]');if(!b)return;const i=+b.dataset.m,j=i+ +b.dataset.d,N=S.names.length;if(j<0||j>=N)return;const perm=[...Array(N).keys()];perm[i]=j;perm[j]=i;applyPerm(perm);commit();drawList(false);$('drawL').querySelector(`[data-m="${j}"][data-d="${b.dataset.d}"]`)?.focus()};
 $('tapB').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||!tap)return;tap.push(+b.dataset.t);
   if(tap.length===S.names.length){const perm=tap;endTap();applyPerm(perm);commit();drawList(true);$('drawH').textContent='Pořadí uloženo. '+(S.entries.length?'Na řadě je ':'Začíná ')+S.names[S.cur]+'.';return}
   drawList(false);$('drawH').textContent='Klepněte na '+(tap.length+1)+'. hráče.'};
