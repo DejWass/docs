@@ -73,9 +73,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h3{margin:0 0 8px;font-size:22px}
 textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
 .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
-#drawL{margin:0;padding:0;list-style:none;counter-reset:n;columns:2 160px;column-gap:16px}
-#drawL li{counter-increment:n;padding:6px 0;font-size:18px;font-weight:500;break-inside:avoid}
-#drawL li::before{content:counter(n) ".";display:inline-block;width:2em;color:var(--red2);font-weight:800}
+#drawL{margin:0;padding:0;list-style:none;counter-reset:n}
+#drawL li{counter-increment:n;display:grid;grid-template-columns:2em minmax(0,1fr) 44px 44px;gap:6px;align-items:center;padding:3px 0;font-size:18px;font-weight:500;border-bottom:1px solid var(--line)}
+#drawL li::before{content:counter(n) ".";color:var(--red2);font-weight:800}
+#drawL li button{padding:0;font-size:20px}
+#drawL li button:disabled{opacity:.3}
+#tapB{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+#tapB:empty{display:none}
 @media(prefers-reduced-motion:no-preference){#drawL.anim li{animation:pop .35s both}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
 .danger{background:var(--red);color:#fff;border:0}
 .st{display:grid;grid-template-columns:minmax(0,1fr) 44px 3em 44px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -99,7 +103,7 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="38" height="38" rx="8" fill="#fff" transform="rotate(-12 23 31)"/><g fill="#c1121f" transform="rotate(-12 23 31)"><circle cx="14" cy="22" r="3.6"/><circle cx="23" cy="31" r="3.6"/><circle cx="32" cy="40" r="3.6"/></g><rect x="30" y="22" width="30" height="30" rx="7" fill="#ffd23f" transform="rotate(10 45 37)"/><g fill="#1b1517" transform="rotate(10 45 37)"><circle cx="38" cy="30" r="3"/><circle cx="52" cy="30" r="3"/><circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/></g></svg>
       <h1>Kostky</h1>
       <button id="bNames" type="button">Jména hráčů</button>
-      <button id="bDraw" type="button">Losovat pořadí</button>
+      <button id="bDraw" type="button">Pořadí</button>
       <button id="bRes" type="button">Výsledky</button>
       <button id="bBak" type="button">Záloha</button>
       <button id="bNew" type="button">Reset</button>
@@ -168,7 +172,8 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
   <h3>Pořadí hráčů</h3>
   <p class="hint" id="drawH" style="margin:0 0 12px"></p>
   <ol id="drawL"></ol>
-  <div class="row"><button type="button" id="cDraw">Hotovo</button><button class="go" type="button" id="okDraw">Losovat</button></div>
+  <div id="tapB"></div>
+  <div class="row"><button type="button" id="tapDraw">Zadat ručně</button><button class="go" type="button" id="okDraw">Losovat náhodně</button><button type="button" id="cDraw">Hotovo</button></div>
 </dialog>
 
 <dialog id="dBak">
@@ -283,7 +288,7 @@ $('players').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur
 $('tbl').addEventListener('change',e=>{const ix=e.target.dataset.e;if(ix===undefined)return;const s=e.target.value.trim();if(s===''){S.entries.splice(+ix,1)}else{const v=Number(s.replace(',','.'));if(bad(v)){msg('Zapsat jde nejméně 500, po 50 (nebo 0).');return render()}S.entries[ix].v=v}commit()});
 $('bNames').onclick=()=>{$('names').value=S.names.join('\n');$('dNames').showModal()};
 $('cNames').onclick=()=>$('dNames').close();
-$('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);if(n.length){if(n.length<S.names.length)S.entries=S.entries.filter(e=>e.p<n.length);S.names=n.slice(0,30)}commit()});
+$('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);const perm=n.map(x=>S.names.indexOf(x));if(n.length===S.names.length&&new Set(n).size===n.length&&perm.every(i=>i>=0)){applyPerm(perm);return commit()}if(n.length){if(n.length<S.names.length)S.entries=S.entries.filter(e=>e.p<n.length);S.names=n.slice(0,30)}commit()});
 $('bNew').onclick=()=>$('dNew').showModal();
 $('cNew').onclick=()=>$('dNew').close();
 $('okNew').onclick=()=>{S.entries=[];S.str=[];S.drunkPts=0;S.cur=0;S.gid=gid();bakTxt='–';$('dNew').close();commit()};
@@ -336,16 +341,37 @@ $('okBak').onclick=()=>{const o=parseBak($('bakIn').value);if(!o){$('bakErr').te
 function shuffle(){
   const N=S.names.length,perm=[...Array(N).keys()],rnd=new Uint32Array(N);crypto.getRandomValues(rnd);
   for(let i=N-1;i>0;i--){const j=rnd[i]%(i+1);[perm[i],perm[j]]=[perm[j],perm[i]]}
-  const inv=Array(N);perm.forEach((o,n)=>inv[o]=n);
+  applyPerm(perm);
+}
+function applyPerm(perm){
+  const N=S.names.length,inv=Array(N);perm.forEach((o,n)=>inv[o]=n);
   S.names=perm.map(i=>S.names[i]);
   S.entries=S.entries.map(e=>({...e,p:inv[e.p]}));
   S.str=perm.map(i=>S.str[i]||0);
   S.cur=S.entries.length?inv[S.cur]:0;
 }
-function drawList(anim){const l=$('drawL');l.className='';l.innerHTML=S.names.map((n,i)=>`<li style="animation-delay:${i*90}ms">${esc(n)}</li>`).join('');if(anim){void l.offsetWidth;l.className='anim'}}
-$('bDraw').onclick=()=>{$('drawH').textContent=S.entries.length?'Hra už běží: body a postupky zůstanou každému hráči, změní se jen pořadí, ve kterém se hází.':'Klikněte na Losovat. Hrát se bude odshora dolů.';drawList(false);$('dDraw').showModal()};
+let tap=null;
+function drawList(anim){
+  const l=$('drawL'),N=S.names.length;l.className='';
+  if(tap){
+    l.innerHTML=tap.map(i=>`<li><span>${esc(S.names[i])}</span></li>`).join('');
+    $('tapB').innerHTML=S.names.map((n,i)=>tap.includes(i)?'':`<button type="button" data-t="${i}">${esc(n)}</button>`).join('');
+    return;
+  }
+  $('tapB').innerHTML='';
+  l.innerHTML=S.names.map((n,i)=>`<li style="animation-delay:${i*90}ms"><span>${esc(n)}</span><button type="button" data-m="${i}" data-d="-1" aria-label="Posunout výš"${i?'':' disabled'}>↑</button><button type="button" data-m="${i}" data-d="1" aria-label="Posunout níž"${i<N-1?'':' disabled'}>↓</button></li>`).join('');
+  if(anim){void l.offsetWidth;l.className='anim'}
+}
+const drawHint=()=>S.entries.length?'Hra už běží: body a postupky zůstanou každému hráči, změní se jen pořadí, ve kterém se hází.':'Hraje se odshora dolů. Šipkami přesunete hráče, nebo zvolte Zadat ručně a klepejte na jména tak, jak jste vylosovali.';
+const endTap=()=>{tap=null;$('tapDraw').textContent='Zadat ručně';$('okDraw').hidden=false};
+$('drawL').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const i=+b.dataset.m,j=i+ +b.dataset.d,N=S.names.length;if(j<0||j>=N)return;const perm=[...Array(N).keys()];perm[i]=j;perm[j]=i;applyPerm(perm);commit();drawList(false);$('drawL').querySelector(`[data-m="${j}"][data-d="${b.dataset.d}"]`)?.focus()};
+$('tapB').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||!tap)return;tap.push(+b.dataset.t);
+  if(tap.length===S.names.length){const perm=tap;endTap();applyPerm(perm);commit();drawList(true);$('drawH').textContent='Pořadí uloženo. '+(S.entries.length?'Na řadě je ':'Začíná ')+S.names[S.cur]+'.';return}
+  drawList(false);$('drawH').textContent='Klepněte na '+(tap.length+1)+'. hráče.'};
+$('tapDraw').onclick=()=>{if(tap){endTap();$('drawH').textContent=drawHint();drawList(false);return}tap=[];$('tapDraw').textContent='Zrušit';$('okDraw').hidden=true;$('drawH').textContent='Klepněte na 1. hráče.';drawList(false)};
+$('bDraw').onclick=()=>{endTap();$('drawH').textContent=drawHint();drawList(false);$('dDraw').showModal()};
 $('okDraw').onclick=()=>{shuffle();commit();drawList(true);$('drawH').textContent='Vylosováno! '+(S.entries.length?'Na řadě je ':'Začíná ')+S.names[S.cur]+'.'};
-$('cDraw').onclick=()=>$('dDraw').close();
+$('cDraw').onclick=()=>{endTap();$('dDraw').close()};
 $('okAll').onclick=()=>{S=def();bakTxt='–';$('dNew').close();commit()};
 
 const h=window.claude?.hot;
