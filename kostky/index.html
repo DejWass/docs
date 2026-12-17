@@ -96,6 +96,7 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
       <h1>Kostky</h1>
       <button id="bNames" type="button">Jména hráčů</button>
       <button id="bRes" type="button">Výsledky</button>
+      <button id="bBak" type="button">Záloha</button>
       <button id="bNew" type="button">Reset</button>
     </div>
     <div class="stats" id="stats"></div>
@@ -156,6 +157,19 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
   <p class="hint" style="margin:0 0 10px">Aktuální stav hry jako text. Zkopírujte a pošlete, kam potřebujete.</p>
   <textarea id="resT" readonly aria-label="Výsledky"></textarea>
   <div class="row"><span id="resM" class="hint" style="margin:0;align-self:center"></span><button type="button" id="cRes">Zavřít</button><button class="go" type="button" id="cpRes">Kopírovat</button></div>
+</dialog>
+
+<dialog id="dBak">
+  <h3>Záloha hry</h3>
+  <p class="hint" style="margin:0 0 10px">Tenhle kód obsahuje celou hru: jména, všechny zápisy, postupky i hranice pro pití. Zkopírujte si ho (třeba do poznámek nebo zprávy). Když se data ztratí, vložíte ho zpátky a hraje se dál.</p>
+  <textarea id="bakOut" readonly aria-label="Kód zálohy" style="min-height:120px;font-size:13px"></textarea>
+  <div class="row"><span id="bakM" class="hint" style="margin:0;align-self:center"></span><button class="go" type="button" id="cpBak">Kopírovat zálohu</button></div>
+  <h3 style="margin-top:22px">Obnovit ze zálohy</h3>
+  <p class="hint" style="margin:0 0 10px">Vložte kód zálohy, nebo vyberte uložený soubor. Aktuální hra se nahradí.</p>
+  <textarea id="bakIn" aria-label="Vložit kód zálohy" style="min-height:120px;font-size:13px" placeholder="Sem vložte kód zálohy"></textarea>
+  <input type="file" id="bakFile" accept=".json,.txt,application/json,text/plain" aria-label="Soubor se zálohou" style="margin-top:8px;max-width:100%">
+  <p id="bakErr" class="hint" style="color:var(--red2);font-weight:500"></p>
+  <div class="row"><button type="button" id="cBak">Zavřít</button><button class="danger" type="button" id="okBak">Obnovit hru</button></div>
 </dialog>
 
 <dialog id="dNew">
@@ -258,6 +272,22 @@ function summary(){
 $('bRes').onclick=()=>{$('resT').value=summary();$('resM').textContent='';$('dRes').showModal()};
 $('cRes').onclick=()=>$('dRes').close();
 $('cpRes').onclick=async()=>{try{await navigator.clipboard.writeText($('resT').value);$('resM').textContent='Zkopírováno'}catch(e){$('resT').select();$('resM').textContent='Označeno, zkopírujte ručně'}};
+const backup=()=>JSON.stringify({kostky:1,saved:new Date().toISOString(),names:S.names,entries:S.entries,cur:S.cur,str:S.str,drunkPts:S.drunkPts||0});
+function parseBak(txt){
+  let d;try{d=JSON.parse(txt.trim().slice(txt.indexOf('{'),txt.lastIndexOf('}')+1))}catch(e){return null}
+  if(!d||!Array.isArray(d.names)||!Array.isArray(d.entries))return null;
+  const names=d.names.map(n=>String(n).trim()).filter(Boolean).slice(0,30);if(!names.length)return null;
+  const entries=d.entries.filter(e=>e&&Number.isInteger(e.p)&&e.p>=0&&e.p<names.length&&isFinite(e.v)).map(e=>({p:e.p,v:Number(e.v),t:Number(e.t)||0}));
+  const str=Array.isArray(d.str)?names.map((_,i)=>Math.max(0,parseInt(d.str[i])||0)):[];
+  const cur=Number.isInteger(d.cur)&&d.cur<names.length?d.cur:0;
+  const dp=typeof d.drunkPts==='number'?d.drunkPts:typeof d.drunk==='number'?d.drunk*3000:undefined;
+  const o={names,entries,cur,str};if(dp!==undefined)o.drunkPts=dp;return o;
+}
+$('bBak').onclick=()=>{$('bakOut').value=backup();$('bakIn').value='';$('bakFile').value='';$('bakM').textContent='';$('bakErr').textContent='';$('dBak').showModal()};
+$('cBak').onclick=()=>$('dBak').close();
+$('cpBak').onclick=async()=>{try{await navigator.clipboard.writeText($('bakOut').value);$('bakM').textContent='Zkopírováno'}catch(e){$('bakOut').select();$('bakM').textContent='Označeno, zkopírujte ručně'}};
+$('bakFile').onchange=async e=>{const f=e.target.files[0];if(f)$('bakIn').value=await f.text()};
+$('okBak').onclick=()=>{const o=parseBak($('bakIn').value);if(!o){$('bakErr').textContent='Tohle nevypadá jako kód zálohy. Zkontrolujte, že je zkopírovaný celý.';return}S=o;$('dBak').close();commit()};
 $('okAll').onclick=()=>{S=def();$('dNew').close();commit()};
 
 const h=window.claude?.hot;
