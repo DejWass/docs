@@ -95,6 +95,7 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="38" height="38" rx="8" fill="#fff" transform="rotate(-12 23 31)"/><g fill="#c1121f" transform="rotate(-12 23 31)"><circle cx="14" cy="22" r="3.6"/><circle cx="23" cy="31" r="3.6"/><circle cx="32" cy="40" r="3.6"/></g><rect x="30" y="22" width="30" height="30" rx="7" fill="#ffd23f" transform="rotate(10 45 37)"/><g fill="#1b1517" transform="rotate(10 45 37)"><circle cx="38" cy="30" r="3"/><circle cx="52" cy="30" r="3"/><circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/></g></svg>
       <h1>Kostky</h1>
       <button id="bNames" type="button">Jména hráčů</button>
+      <button id="bRes" type="button">Výsledky</button>
       <button id="bNew" type="button">Reset</button>
     </div>
     <div class="stats" id="stats"></div>
@@ -148,6 +149,13 @@ textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:
   <h3 id="drinkT">Napijte se!</h3>
   <p id="drinkP"></p>
   <button type="button" id="okDrink">Na zdraví!</button>
+</dialog>
+
+<dialog id="dRes">
+  <h3>Výsledky</h3>
+  <p class="hint" style="margin:0 0 10px">Aktuální stav hry jako text. Zkopírujte a pošlete, kam potřebujete.</p>
+  <textarea id="resT" readonly aria-label="Výsledky"></textarea>
+  <div class="row"><span id="resM" class="hint" style="margin:0;align-self:center"></span><button type="button" id="cRes">Zavřít</button><button class="go" type="button" id="cpRes">Kopírovat</button></div>
 </dialog>
 
 <dialog id="dNew">
@@ -237,6 +245,19 @@ $('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').
 $('bNew').onclick=()=>$('dNew').showModal();
 $('cNew').onclick=()=>$('dNew').close();
 $('okNew').onclick=()=>{S.entries=[];S.str=[];S.drunkPts=0;S.cur=0;$('dNew').close();commit()};
+function summary(){
+  const c=calc(),L=[],ts=S.entries.map(e=>e.t).filter(Boolean),d=ts.length?new Date(Math.max(...ts)):new Date();
+  L.push('Kostky – stav k '+d.toLocaleString('cs-CZ'),'');
+  L.push('Pořadí:');
+  c.order.forEach(p=>L.push(`${c.rank[p]}. ${S.names[p]} – ${fmt(c.tot[p])} b. (${c.cnt[p]}× hod${S.str[p]?', postupky: '+S.str[p]:''})`));
+  L.push('','Postupky celkem: '+S.str.reduce((a,b)=>a+(b||0),0),'Zápisů: '+S.entries.length,'','Po kolech:');
+  const R=Math.max(0,...c.cnt);
+  for(let r=0;r<R;r++)L.push(`Kolo ${r+1}: `+c.cols.map((col,p)=>col[r]===undefined?null:`${S.names[p]} ${fmt(S.entries[col[r]].v)}`).filter(Boolean).join(', '));
+  return L.join('\n');
+}
+$('bRes').onclick=()=>{$('resT').value=summary();$('resM').textContent='';$('dRes').showModal()};
+$('cRes').onclick=()=>$('dRes').close();
+$('cpRes').onclick=async()=>{try{await navigator.clipboard.writeText($('resT').value);$('resM').textContent='Zkopírováno'}catch(e){$('resT').select();$('resM').textContent='Označeno, zkopírujte ručně'}};
 $('okAll').onclick=()=>{S=def();$('dNew').close();commit()};
 
 const h=window.claude?.hot;
