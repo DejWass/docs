@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kostky – počítání bodů</title>
+<meta name="claude:search" content="Zapisovač bodů pro hru v kostky až pro 12 hráčů. Zadáváte čísla za každý hod, aplikace průběžně sčítá součty, ukazuje pořadí a tabulku kol, kterou lze upravovat, počítá postupky a když první hráč přesáhne 5 000, 10 000, 15 000 bodů, vyzve všechny k napití. Červená herní tabulka s kostkami, podobná papírovému bodovacímu archu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141012);--ink:light-dark(#1b1517,#f4eeee);--mut:light-dark(#6b5f62,#b3a6a8);--line:light-dark(#eadfe0,#34292c);--card:light-dark(#fbf6f6,#1e181a);--red:#c1121f;--red2:light-dark(#9b0d18,#e23b47);--acc:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--red);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:16px;padding:18px 0;flex-wrap:wrap}
+.top h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0;font-weight:800;flex:1 0 auto}
+.top svg{width:56px;height:56px;flex:none}
+.top button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.stats{display:flex;gap:24px;flex-wrap:wrap;padding:0 0 18px}
+.stats div{font-size:14px;opacity:.9}.stats b{display:block;font-size:24px;font-weight:700;opacity:1}
+/* entry */
+.entry{background:var(--red2);color:#fff}
+.entry .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-block:16px}
+.who{flex:1 1 220px}
+.who small{display:block;font-size:14px;opacity:.85}
+.who strong{font-size:28px;line-height:1.1;font-weight:800}
+.entry input::-webkit-inner-spin-button{display:none}
+.entry input{-moz-appearance:textfield;width:120px;height:56px;border-radius:12px;border:0;padding:0 8px;text-align:center;font-size:26px;font-weight:700;background:#fff;color:#1b1517}
+.entry button{height:56px;font-size:18px}
+.pm{display:flex;gap:6px;align-items:center}.pm button{width:56px;padding:0;font-size:28px;font-weight:700;background:#fff;color:#1b1517;border:0}
+#err{flex-basis:100%;margin:0;font-size:15px;color:var(--acc);min-height:0}#err:empty{display:none}
+.go{background:var(--acc);color:#1b1517;border:0;font-weight:700;padding:0 22px}
+.ghost{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+main.wrap{padding-block:20px 48px}
+h2{font-size:22px;margin:28px 0 12px;font-weight:700}
+/* players */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+.p{position:relative;text-align:start;display:block;height:auto;padding:12px 14px;border-radius:14px;background:var(--card);border:2px solid var(--line)}
+.p.on{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 25%,transparent)}
+.p .nm{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline-end:34px}
+.p .tt{display:block;font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.p .sub{display:block;font-size:13px;color:var(--mut)}
+.rk{position:absolute;top:10px;inset-inline-end:10px;font-size:13px;font-weight:700;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--line)}
+.rk.r1{background:var(--acc);color:#1b1517}
+/* leaderboard */
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.bar{display:grid;grid-template-columns:2em minmax(0,8em) minmax(0,1fr) 4em;gap:8px;align-items:center;padding:5px 0;font-size:15px}
+.bar .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .t{height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--red);border-radius:7px}
+.bar:first-child .t i{background:var(--acc)}
+.bar b{text-align:end;font-variant-numeric:tabular-nums}
+/* table */
+table{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:center}
+th{font-weight:500;font-size:13px;color:var(--mut);max-width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td:first-child,th:first-child{color:var(--mut);position:sticky;inset-inline-start:0;background:var(--bg)}
+td input{width:64px;height:36px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-size:16px}
+td input:hover{border-color:var(--line)}
+tfoot td{font-weight:800;font-size:17px;border-top:2px solid var(--ink);border-bottom:0;padding-block:8px}
+.hint{font-size:13px;color:var(--mut);margin:8px 0 0}
+.empty{color:var(--mut)}
+/* dialog */
+dialog{border:0;border-radius:16px;padding:22px;max-width:min(520px,92vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h3{margin:0 0 8px;font-size:22px}
+textarea{width:100%;min-height:300px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+#drawL{margin:0;padding:0;list-style:none;counter-reset:n}
+#drawL li{counter-increment:n;display:grid;grid-template-columns:2em minmax(0,1fr) 44px 44px;gap:6px;align-items:center;padding:3px 0;font-size:18px;font-weight:500;border-bottom:1px solid var(--line)}
+#drawL li::before{content:counter(n) ".";color:var(--red2);font-weight:800}
+#drawL li button{padding:0;font-size:20px}
+#drawL li button:disabled{opacity:.3}
+#tapB{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+#tapB:empty{display:none}
+@media(prefers-reduced-motion:no-preference){#drawL.anim li{animation:pop .35s both}@keyframes pop{from{opacity:0;transform:translateY(6px)}}}
+.danger{background:var(--red);color:#fff;border:0}
+.st{display:grid;grid-template-columns:minmax(0,1fr) 44px 3em 44px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.st b{text-align:center;font-size:20px;font-variant-numeric:tabular-nums}
+.st button{padding:0;font-size:20px}
+.st.sum{border:0;font-weight:700}
+.p .ps{display:block;font-size:13px;color:var(--red2);font-weight:500}
+#dDrink{text-align:center;background:var(--acc);color:#1b1517;max-width:min(440px,92vw)}
+#dDrink svg{width:120px;height:120px}
+#dDrink h3{font-size:34px;line-height:1.1;margin:8px 0}
+#dDrink p{font-size:18px;margin:0 0 16px}
+#dDrink button{background:#1b1517;color:#fff;border:0;font-size:18px;padding:0 28px}
+@media(prefers-reduced-motion:no-preference){#dDrink[open] svg{animation:clink .6s ease-in-out 3}@keyframes clink{50%{transform:rotate(-12deg) scale(1.08)}}}
+@media(prefers-reduced-motion:no-preference){.p{transition:border-color .15s}.bar .t i{transition:width .3s}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="38" height="38" rx="8" fill="#fff" transform="rotate(-12 23 31)"/><g fill="#c1121f" transform="rotate(-12 23 31)"><circle cx="14" cy="22" r="3.6"/><circle cx="23" cy="31" r="3.6"/><circle cx="32" cy="40" r="3.6"/></g><rect x="30" y="22" width="30" height="30" rx="7" fill="#ffd23f" transform="rotate(10 45 37)"/><g fill="#1b1517" transform="rotate(10 45 37)"><circle cx="38" cy="30" r="3"/><circle cx="52" cy="30" r="3"/><circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/></g></svg>
+      <h1>Kostky</h1>
+      <button id="bNames" type="button">Jména hráčů</button>
+      <button id="bDraw" type="button">Pořadí</button>
+      <button id="bRes" type="button">Výsledky</button>
+      <button id="bBak" type="button">Záloha</button>
+      <button id="bNew" type="button">Reset</button>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<section class="entry">
+  <form class="wrap" id="f" novalidate>
+    <div class="who"><small>Na řadě</small><strong id="who">–</strong></div>
+    <div class="pm"><button type="button" id="bMinus" aria-label="Ubrat 50">−</button><input id="val" type="number" step="50" min="500" value="500" aria-label="Počet bodů" autocomplete="off"><button type="button" id="bPlus" aria-label="Přidat 50">+</button></div>
+    <button class="go" type="submit">Zapsat</button>
+    <button class="ghost" type="button" id="bZero">0</button>
+    <button class="ghost" type="button" id="bSkip">Přeskočit</button>
+    <button class="ghost" type="button" id="bStr">+ Postupka</button>
+    <button class="ghost" type="button" id="bUndo">Zpět</button>
+    <p id="err" role="alert"></p>
+  </form>
+</section>
+
+<main class="wrap">
+  <h2>Hráči</h2>
+  <div class="grid" id="players"></div>
+  <p class="hint">Klepnutím na hráče ho vyberete. Po zápisu přejde řada automaticky na dalšího.</p>
+
+  <div class="cols">
+    <section>
+      <h2>Pořadí</h2>
+      <div id="board"></div>
+      <h2>Postupky</h2>
+      <div id="strs"></div>
+    </section>
+    <section>
+      <h2>Zápis po kolech</h2>
+      <div class="scroll" id="tbl"></div>
+      <p class="hint">Čísla v tabulce můžete přepsat. Smazáním čísla se zápis odstraní.</p>
+    </section>
+  </div>
+</main>
+
+<dialog id="dNames">
+  <form method="dialog" id="fNames">
+    <h3>Jména hráčů</h3>
+    <p class="hint" style="margin:0 0 10px">Jedno jméno na řádek, v pořadí, v jakém se hraje. Počet řádků = počet hráčů.</p>
+    <textarea id="names" aria-label="Jména hráčů"></textarea>
+    <div class="row"><button type="button" id="cNames">Zrušit</button><button class="go" type="submit">Uložit</button></div>
+  </form>
+</dialog>
+
+<dialog id="dDrink">
+  <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M30 28h48v66a10 10 0 0 1-10 10H40a10 10 0 0 1-10-10z" fill="#fff" stroke="#1b1517" stroke-width="5"/><path d="M34 46h40v46a8 8 0 0 1-8 8H42a8 8 0 0 1-8-8z" fill="#e8a317"/><path d="M78 44h10a10 10 0 0 1 10 10v18a10 10 0 0 1-10 10H78" fill="none" stroke="#1b1517" stroke-width="5"/><g fill="#fff" stroke="#1b1517" stroke-width="4"><circle cx="38" cy="26" r="10"/><circle cx="54" cy="20" r="12"/><circle cx="70" cy="26" r="10"/></g></svg>
+  <h3 id="drinkT">Napijte se!</h3>
+  <p id="drinkP"></p>
+  <button type="button" id="okDrink">Na zdraví!</button>
+</dialog>
+
+<dialog id="dRes">
+  <h3>Výsledky</h3>
+  <p class="hint" style="margin:0 0 10px">Aktuální stav hry jako text. Zkopírujte a pošlete, kam potřebujete.</p>
+  <textarea id="resT" readonly aria-label="Výsledky"></textarea>
+  <div class="row"><span id="resM" class="hint" style="margin:0;align-self:center"></span><button type="button" id="cRes">Zavřít</button><button class="go" type="button" id="cpRes">Kopírovat</button></div>
+</dialog>
+
+<dialog id="dDraw">
+  <h3>Pořadí hráčů</h3>
+  <p class="hint" id="drawH" style="margin:0 0 12px"></p>
+  <ol id="drawL"></ol>
+  <div id="tapB"></div>
+  <div class="row"><button type="button" id="tapDraw">Zadat ručně</button><button class="go" type="button" id="okDraw">Losovat náhodně</button><button type="button" id="cDraw">Hotovo</button></div>
+</dialog>
+
+<dialog id="dBak">
+  <h3>Záloha hry</h3>
+  <p class="hint" style="margin:0 0 10px">Tenhle kód obsahuje celou hru: jména, všechny zápisy, postupky i hranice pro pití. Zkopírujte si ho (třeba do poznámek nebo zprávy). Když se data ztratí, vložíte ho zpátky a hraje se dál.</p>
+  <textarea id="bakOut" readonly aria-label="Kód zálohy" style="min-height:120px;font-size:13px"></textarea>
+  <div class="row"><span id="bakM" class="hint" style="margin:0;align-self:center"></span><button class="go" type="button" id="cpBak">Kopírovat zálohu</button></div>
+  <h3 style="margin-top:22px">Automatické zálohy</h3>
+  <p class="hint" style="margin:0 0 10px">Ukládají se samy po každém kole (když se řada vrátí k prvnímu hráči). Každá hra má jednu zálohu, vždy po posledním dokončeném kole.</p>
+  <div id="bakList" class="hint">Načítám…</div>
+  <div class="row" style="justify-content:flex-start"><button type="button" id="bakNow">Zálohovat teď</button></div>
+  <h3 style="margin-top:22px">Obnovit z kódu</h3>
+  <p class="hint" style="margin:0 0 10px">Vložte kód zálohy, nebo vyberte uložený soubor. Aktuální hra se nahradí.</p>
+  <textarea id="bakIn" aria-label="Vložit kód zálohy" style="min-height:120px;font-size:13px" placeholder="Sem vložte kód zálohy"></textarea>
+  <input type="file" id="bakFile" accept=".json,.txt,application/json,text/plain" aria-label="Soubor se zálohou" style="margin-top:8px;max-width:100%">
+  <p id="bakErr" class="hint" style="color:var(--red2);font-weight:500"></p>
+  <div class="row"><button type="button" id="cBak">Zavřít</button><button class="danger" type="button" id="okBak">Obnovit hru</button></div>
+</dialog>
+
+<dialog id="dNew">
+  <h3>Reset</h3>
+  <p>Smaže všechny body, postupky i ohlášené hranice pro pití. Hraje se znovu od prvního hráče. Jména zůstanou, pokud nezvolíte „Vše včetně jmen“.</p>
+  <div class="row"><button type="button" id="cNew">Zrušit</button><button type="button" id="okAll">Vše včetně jmen</button><button class="danger" type="button" id="okNew">Resetovat body</button></div>
+</dialog>
+
+<script>
+{
+const KEY='kostky-v1',$=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('cs-CZ');
+const NAMES=['Michal','Miloš','Luboš','David','Gábin','Ondra','Honza','Johan','Libor','Aleš','Pavel','Roman'];
+const def=()=>({names:NAMES.slice(),entries:[],cur:0,str:[],drunkPts:0});
+const STEP=5000;
+const fix=s=>{if(s.names.every(n=>/^Hráč \d+$/.test(n)))s.names=NAMES.slice(0,Math.max(s.names.length,12));return s};
+let S=def();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.names))S=fix(s)}catch(e){}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function calc(){
+  const N=S.names.length,tot=Array(N).fill(0),cnt=Array(N).fill(0),last=Array(N).fill(null),cols=S.names.map(()=>[]);
+  S.entries.forEach((e,ix)=>{if(e.p>=N)return;tot[e.p]+=e.v;cnt[e.p]++;last[e.p]=e.v;cols[e.p].push(ix)});
+  const order=S.names.map((_,i)=>i).sort((a,b)=>tot[b]-tot[a]);
+  const rank=Array(N);order.forEach((p,k)=>{rank[p]=k>0&&tot[p]===tot[order[k-1]]?rank[order[k-1]]:k+1});
+  return{N,tot,cnt,last,cols,order,rank};
+}
+function render(){
+  if(!Array.isArray(S.str))S.str=[];
+  const c=calc();if(S.cur>=c.N)S.cur=0;
+  const round=c.N?Math.min(...c.cnt)+1:1,lead=c.order[0];
+  $('stats').innerHTML=
+    `<div>Kolo<b>${round}</b></div><div>Vede<b>${S.entries.length?esc(S.names[lead])+' · '+fmt(c.tot[lead]):'–'}</b></div><div>Zápisů<b>${S.entries.length}</b></div><div>Postupky<b>${S.str.reduce((a,b)=>a+(b||0),0)}</b></div><div>Záloha<b id="bakSt"></b></div>`;
+  $('bakSt').textContent=bakTxt;
+  $('who').textContent=S.names[S.cur]||'–';
+  $('players').innerHTML=S.names.map((n,i)=>`<button type="button" class="p${i===S.cur?' on':''}" data-p="${i}">
+    <span class="rk${c.rank[i]===1&&S.entries.length?' r1':''}">${c.rank[i]}.</span>
+    <span class="nm">${esc(n)}</span><span class="tt">${fmt(c.tot[i])}</span>
+    <span class="sub">${c.cnt[i]}× hod${c.last[i]!==null?' · naposledy '+fmt(c.last[i]):''}</span>${S.str[i]?`<span class="ps">Postupky: ${S.str[i]}</span>`:''}</button>`).join('');
+  const mx=Math.max(1,...c.tot.map(Math.abs));
+  $('board').innerHTML=c.order.map(p=>`<div class="bar"><span>${c.rank[p]}.</span><span class="n">${esc(S.names[p])}</span><span class="t"><i style="width:${Math.max(0,c.tot[p])/mx*100}%"></i></span><b>${fmt(c.tot[p])}</b></div>`).join('');
+  $('strs').innerHTML=S.names.map((n,i)=>`<div class="st"><span>${esc(n)}</span><button type="button" data-s="${i}" data-d="-1" aria-label="Ubrat postupku">−</button><b>${S.str[i]||0}</b><button type="button" data-s="${i}" data-d="1" aria-label="Přidat postupku">+</button></div>`).join('')+`<div class="st sum"><span>Celkem</span><span></span><b>${S.str.reduce((a,b)=>a+(b||0),0)}</b><span></span></div>`;
+  const R=Math.max(0,...c.cnt);
+  if(!R){$('tbl').innerHTML='<p class="empty">Zatím nic zapsáno. Zadejte první číslo nahoře.</p>';return}
+  let h='<table><thead><tr><th>Kolo</th>'+S.names.map(n=>`<th title="${esc(n)}">${esc(n)}</th>`).join('')+'</tr></thead><tbody>';
+  for(let r=0;r<R;r++){h+=`<tr><td>${r+1}</td>`+c.cols.map(col=>{const ix=col[r];return`<td>${ix===undefined?'':`<input type="number" step="50" data-e="${ix}" value="${S.entries[ix].v}" aria-label="Kolo ${r+1}">`}</td>`}).join('')+'</tr>'}
+  h+='</tbody><tfoot><tr><td>Σ</td>'+c.tot.map(t=>`<td>${fmt(t)}</td>`).join('')+'</tr></tfoot></table>';
+  $('tbl').innerHTML=h;
+}
+const gid=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let bakTxt='–',db=null,wq=Promise.resolve();
+function commit(){if(!S.gid)S.gid=gid();save();render()}
+function bakBody(){const c=calc(),l=c.order[0];return{saved:new Date().toISOString(),round:c.N?Math.min(...c.cnt):0,leader:S.entries.length?S.names[l]+' · '+fmt(c.tot[l]):'',names:S.names,entries:S.entries,cur:S.cur,str:S.str,drunkPts:S.drunkPts||0}}
+function autoBak(){
+  if(!db){bakTxt='jen v prohlížeči';render();return}
+  if(!S.gid){S.gid=gid();save()}
+  const id=S.gid,body=bakBody();
+  bakTxt='ukládám…';render();
+  wq=wq.then(()=>db.collection('zalohy').doc(id).set(body)).then(()=>{bakTxt='kolo '+body.round+' · '+new Date().toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})},e=>{bakTxt=e&&e.code==='quota_exceeded'?'plno – použijte kód':'nepovedlo se'}).then(render);
+}
+function add(v){
+  const p=S.cur,before=calc().tot[p];
+  if(typeof S.drunkPts!=='number')S.drunkPts=typeof S.drunk==='number'?S.drunk*3000:Math.floor(Math.max(0,...calc().tot)/STEP)*STEP;
+  S.entries.push({p,v,t:Date.now()});S.cur=(S.cur+1)%S.names.length;const wrap=S.cur===0;
+  const k=Math.floor((before+v)/STEP),hit=v>0&&k*STEP>S.drunkPts;
+  if(hit)S.drunkPts=k*STEP;
+  commit();
+  if(hit)drink(S.names[p],k*STEP);
+  if(wrap)autoBak();
+}
+function drink(name,lim){
+  $('drinkT').textContent='Napijte se!';
+  $('drinkP').textContent=name+' jako první přesáhl '+lim.toLocaleString('cs-CZ')+' bodů. Všichni na zdraví!';
+  $('dDrink').showModal();
+  try{navigator.vibrate?.([200,100,200])}catch(e){}
+  try{const a=new (window.AudioContext||window.webkitAudioContext)();[880,1175,1568].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.connect(g);g.connect(a.destination);const t=a.currentTime+i*.15;g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.start(t);o.stop(t+.4)})}catch(e){}
+}
+$('okDrink').onclick=()=>{$('dDrink').close();$('val').focus()};
+const bump=(i,d)=>{S.str[i]=Math.max(0,(S.str[i]||0)+d);commit()};
+$('bStr').onclick=()=>{bump(S.cur,1);$('val').focus()};
+$('strs').onclick=e=>{const b=e.target.closest('[data-s]');if(b)bump(+b.dataset.s,+b.dataset.d)};
+
+const MIN=500,STP=50;
+const bad=v=>!isFinite(v)||(v!==0&&(v<MIN||v%STP!==0));
+const msg=t=>{$('err').textContent=t};
+const setVal=v=>{$('val').value=v;msg('')};
+$('bMinus').onclick=()=>{const v=Number($('val').value)||MIN;setVal(Math.max(MIN,Math.ceil(v/STP)*STP-STP))};
+$('bPlus').onclick=()=>{const v=Number($('val').value)||MIN-STP;setVal(Math.max(MIN,Math.floor(v/STP)*STP+STP))};
+$('f').addEventListener('submit',e=>{e.preventDefault();const s=$('val').value.trim().replace(',','.');const v=s===''?NaN:Number(s);if(bad(v)){msg('Zapsat jde nejméně 500, po 50 (nebo 0 tlačítkem).');return $('val').focus()}setVal(v);S.lastVal=v;add(v)});
+$('bZero').onclick=()=>{msg('');add(0)};
+$('bSkip').onclick=()=>{S.cur=(S.cur+1)%S.names.length;commit();if(S.cur===0)autoBak()};
+$('bUndo').onclick=()=>{const e=S.entries.pop();if(e)S.cur=e.p;commit()};
+$('players').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;S.cur=+b.dataset.p;commit();$('val').focus()};
+$('tbl').addEventListener('change',e=>{const ix=e.target.dataset.e;if(ix===undefined)return;const s=e.target.value.trim();if(s===''){S.entries.splice(+ix,1)}else{const v=Number(s.replace(',','.'));if(bad(v)){msg('Zapsat jde nejméně 500, po 50 (nebo 0).');return render()}S.entries[ix].v=v}commit()});
+$('bNames').onclick=()=>{$('names').value=S.names.join('\n');$('dNames').showModal()};
+$('cNames').onclick=()=>$('dNames').close();
+$('fNames').addEventListener('submit',()=>{const n=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);const perm=n.map(x=>S.names.indexOf(x));if(n.length===S.names.length&&new Set(n).size===n.length&&perm.every(i=>i>=0)){applyPerm(perm);return commit()}if(n.length){if(n.length<S.names.length)S.entries=S.entries.filter(e=>e.p<n.length);S.names=n.slice(0,30)}commit()});
+$('bNew').onclick=()=>$('dNew').showModal();
+$('cNew').onclick=()=>$('dNew').close();
+$('okNew').onclick=()=>{S.entries=[];S.str=[];S.drunkPts=0;S.cur=0;S.gid=gid();bakTxt='–';$('dNew').close();commit()};
+function summary(){
+  const c=calc(),L=[],ts=S.entries.map(e=>e.t).filter(Boolean),d=ts.length?new Date(Math.max(...ts)):new Date();
+  L.push('Kostky – stav k '+d.toLocaleString('cs-CZ'),'');
+  L.push('Pořadí:');
+  c.order.forEach(p=>L.push(`${c.rank[p]}. ${S.names[p]} – ${fmt(c.tot[p])} b. (${c.cnt[p]}× hod${S.str[p]?', postupky: '+S.str[p]:''})`));
+  L.push('','Postupky celkem: '+S.str.reduce((a,b)=>a+(b||0),0),'Zápisů: '+S.entries.length,'','Po kolech:');
+  const R=Math.max(0,...c.cnt);
+  for(let r=0;r<R;r++)L.push(`Kolo ${r+1}: `+c.cols.map((col,p)=>col[r]===undefined?null:`${S.names[p]} ${fmt(S.entries[col[r]].v)}`).filter(Boolean).join(', '));
+  return L.join('\n');
+}
+$('bRes').onclick=()=>{$('resT').value=summary();$('resM').textContent='';$('dRes').showModal()};
+$('cRes').onclick=()=>$('dRes').close();
+$('cpRes').onclick=async()=>{try{await navigator.clipboard.writeText($('resT').value);$('resM').textContent='Zkopírováno'}catch(e){$('resT').select();$('resM').textContent='Označeno, zkopírujte ručně'}};
+const backup=()=>JSON.stringify({kostky:1,gid:S.gid,saved:new Date().toISOString(),names:S.names,entries:S.entries,cur:S.cur,str:S.str,drunkPts:S.drunkPts||0});
+function parseBak(txt){
+  let d;try{d=JSON.parse(txt.trim().slice(txt.indexOf('{'),txt.lastIndexOf('}')+1))}catch(e){return null}
+  if(!d||!Array.isArray(d.names)||!Array.isArray(d.entries))return null;
+  const names=d.names.map(n=>String(n).trim()).filter(Boolean).slice(0,30);if(!names.length)return null;
+  const entries=d.entries.filter(e=>e&&Number.isInteger(e.p)&&e.p>=0&&e.p<names.length&&isFinite(e.v)).map(e=>({p:e.p,v:Number(e.v),t:Number(e.t)||0}));
+  const str=Array.isArray(d.str)?names.map((_,i)=>Math.max(0,parseInt(d.str[i])||0)):[];
+  const cur=Number.isInteger(d.cur)&&d.cur<names.length?d.cur:0;
+  const dp=typeof d.drunkPts==='number'?d.drunkPts:typeof d.drunk==='number'?d.drunk*3000:undefined;
+  const o={names,entries,cur,str,gid:typeof d.gid==='string'&&/^[\w-]{1,40}$/.test(d.gid)?d.gid:gid()};if(dp!==undefined)o.drunkPts=dp;return o;
+}
+$('bBak').onclick=()=>{loadList();$('bakOut').value=backup();$('bakIn').value='';$('bakFile').value='';$('bakM').textContent='';$('bakErr').textContent='';$('dBak').showModal()};
+$('cBak').onclick=()=>$('dBak').close();
+$('cpBak').onclick=async()=>{try{await navigator.clipboard.writeText($('bakOut').value);$('bakM').textContent='Zkopírováno'}catch(e){$('bakOut').select();$('bakM').textContent='Označeno, zkopírujte ručně'}};
+$('bakFile').onchange=async e=>{const f=e.target.files[0];if(f)$('bakIn').value=await f.text()};
+async function loadList(){
+  const el=$('bakList');
+  if(!db){el.textContent='Automatické zálohy tu nejsou dostupné (je potřeba být přihlášený ke Claude). Použijte kód níže.';return}
+  el.textContent='Načítám…';
+  try{
+    const q=await db.collection('zalohy').orderBy('saved','desc').limit(15).get();
+    if(q.empty){el.textContent='Zatím žádná. První se uloží po dokončení kola.';return}
+    el.textContent='';
+    q.docs.forEach(d=>{const x=d.data()||{},row=document.createElement('div'),t=document.createElement('span'),b=document.createElement('button');
+      row.className='st';row.style.gridTemplateColumns='minmax(0,1fr) auto';
+      const dt=x.saved?new Date(x.saved).toLocaleString('cs-CZ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+      t.textContent=dt+' · kolo '+(x.round??'?')+(x.leader?' · vede '+x.leader:'')+(d.id===S.gid?' (tato hra)':'');
+      b.type='button';b.textContent='Obnovit';b.onclick=()=>{const o=parseBak(JSON.stringify({...x,gid:d.id}));if(!o)return;S=o;bakTxt='obnoveno';$('dBak').close();commit()};
+      row.append(t,b);el.append(row)});
+  }catch(e){el.textContent='Zálohy se nepodařilo načíst. Zkuste to za chvíli.'}
+}
+$('bakNow').onclick=()=>{autoBak();setTimeout(loadList,1500)};
+$('okBak').onclick=()=>{const o=parseBak($('bakIn').value);if(!o){$('bakErr').textContent='Tohle nevypadá jako kód zálohy. Zkontrolujte, že je zkopírovaný celý.';return}S=o;$('dBak').close();commit()};
+function shuffle(){
+  const N=S.names.length,perm=[...Array(N).keys()],rnd=new Uint32Array(N);crypto.getRandomValues(rnd);
+  for(let i=N-1;i>0;i--){const j=rnd[i]%(i+1);[perm[i],perm[j]]=[perm[j],perm[i]]}
+  applyPerm(perm);
+}
+function applyPerm(perm){
+  const N=S.names.length,inv=Array(N);perm.forEach((o,n)=>inv[o]=n);
+  S.names=perm.map(i=>S.names[i]);
+  S.entries=S.entries.map(e=>({...e,p:inv[e.p]}));
+  S.str=perm.map(i=>S.str[i]||0);
+  S.cur=S.entries.length?inv[S.cur]:0;
+}
+let tap=null;
+function drawList(anim){
+  const l=$('drawL'),N=S.names.length;l.className='';
+  if(tap){
+    l.innerHTML=tap.map(i=>`<li><span>${esc(S.names[i])}</span></li>`).join('');
+    $('tapB').innerHTML=S.names.map((n,i)=>tap.includes(i)?'':`<button type="button" data-t="${i}">${esc(n)}</button>`).join('');
+    return;
+  }
+  $('tapB').innerHTML='';
+  l.innerHTML=S.names.map((n,i)=>`<li style="animation-delay:${i*90}ms"><span>${esc(n)}</span><button type="button" data-m="${i}" data-d="-1" aria-label="Posunout výš"${i?'':' disabled'}>↑</button><button type="button" data-m="${i}" data-d="1" aria-label="Posunout níž"${i<N-1?'':' disabled'}>↓</button></li>`).join('');
+  if(anim){void l.offsetWidth;l.className='anim'}
+}
+const drawHint=()=>S.entries.length?'Hra už běží: body a postupky zůstanou každému hráči, změní se jen pořadí, ve kterém se hází.':'Hraje se odshora dolů. Šipkami přesunete hráče, nebo zvolte Zadat ručně a klepejte na jména tak, jak jste vylosovali.';
+const endTap=()=>{tap=null;$('tapDraw').textContent='Zadat ručně';$('okDraw').hidden=false};
+$('drawL').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const i=+b.dataset.m,j=i+ +b.dataset.d,N=S.names.length;if(j<0||j>=N)return;const perm=[...Array(N).keys()];perm[i]=j;perm[j]=i;applyPerm(perm);commit();drawList(false);$('drawL').querySelector(`[data-m="${j}"][data-d="${b.dataset.d}"]`)?.focus()};
+$('tapB').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||!tap)return;tap.push(+b.dataset.t);
+  if(tap.length===S.names.length){const perm=tap;endTap();applyPerm(perm);commit();drawList(true);$('drawH').textContent='Pořadí uloženo. '+(S.entries.length?'Na řadě je ':'Začíná ')+S.names[S.cur]+'.';return}
+  drawList(false);$('drawH').textContent='Klepněte na '+(tap.length+1)+'. hráče.'};
+$('tapDraw').onclick=()=>{if(tap){endTap();$('drawH').textContent=drawHint();drawList(false);return}tap=[];$('tapDraw').textContent='Zrušit';$('okDraw').hidden=true;$('drawH').textContent='Klepněte na 1. hráče.';drawList(false)};
+$('bDraw').onclick=()=>{endTap();$('drawH').textContent=drawHint();drawList(false);$('dDraw').showModal()};
+$('okDraw').onclick=()=>{shuffle();commit();drawList(true);$('drawH').textContent='Vylosováno! '+(S.entries.length?'Na řadě je ':'Začíná ')+S.names[S.cur]+'.'};
+$('cDraw').onclick=()=>{endTap();$('dDraw').close()};
+$('okAll').onclick=()=>{S=def();bakTxt='–';$('dNew').close();commit()};
+
+const h=window.claude?.hot;
+h?.snapshot?.(()=>S);
+const start=d=>{if(d&&Array.isArray(d.names))S=fix(d);if(S.lastVal>=MIN)$('val').value=S.lastVal;if(!S.gid){S.gid=gid();save()}render()};
+window.claude?.use?.('db').then(x=>{db=x;if(!x){bakTxt='jen v prohlížeči';render()}},()=>{bakTxt='jen v prohlížeči';render()});
+h?.ready?h.ready(start):start(null);
+}
+</script>
+</body>
+</html>
